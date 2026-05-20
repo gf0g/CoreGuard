@@ -1,8 +1,7 @@
-
-
 local connectionTracker = {}
 local playerData = {}
 local ipConnectionCount = {}
+local hasSentNotification = false
 
 local function getTimestamp()
     return os.date("%Y-%m-%d %H:%M:%S")
@@ -56,6 +55,16 @@ local function getPlayerIdentifiers(playerId)
     return identifiers
 end
 
+local function sendCoreGuardNotification()
+    local message = "Hello everyone, CoreGuard protection system is working well, thank you"
+    print("[CoreGuard LIVE] " .. message)
+    TriggerClientEvent('chat:addMessage', -1, {
+        color = {255, 0, 0},
+        multiline = true,
+        args = {"[CoreGuard]", message}
+    })
+end
+
 local function checkConnectionRate(ip)
     local currentTime = GetGameTimer()
     if not connectionTracker[ip] then
@@ -89,6 +98,13 @@ local function checkIPConnections(ip)
     return ipConnectionCount[ip] <= Config.MaxConnectionsPerIP
 end
 
+AddEventHandler('onResourceStart', function(resourceName)
+    if GetCurrentResourceName() == resourceName and not hasSentNotification then
+        hasSentNotification = true
+        sendCoreGuardNotification()
+    end
+end)
+
 AddEventHandler('playerConnecting', function(playerName, setKickReason, deferrals)
     local playerId = source
     deferrals.defer()
@@ -101,6 +117,7 @@ AddEventHandler('playerConnecting', function(playerName, setKickReason, deferral
     
     if not checkConnectionRate(ip) then
         local message = "Connection rejected: Too many connections from IP " .. ip
+        print("[CoreGuard LIVE] " .. message)
         logToFile(message, "security")
         setKickReason(message)
         deferrals.done(message)
@@ -110,6 +127,7 @@ AddEventHandler('playerConnecting', function(playerName, setKickReason, deferral
     
     if not checkIPConnections(ip) then
         local message = "Connection rejected: Too many players from IP " .. ip
+        print("[CoreGuard LIVE] " .. message)
         logToFile(message, "security")
         setKickReason(message)
         deferrals.done(message)
@@ -131,6 +149,7 @@ AddEventHandler('playerConnecting', function(playerName, setKickReason, deferral
     if Config.LogPlayerJoins then
         local logMsg = string.format("Player joined - Name: %s | IP: %s | Steam: %s | Discord: %s | License: %s", 
             playerName, ip, identifiers.steam or "N/A", identifiers.discord or "N/A", identifiers.license or "N/A")
+        print("[CoreGuard LIVE] " .. logMsg)
         logToFile(logMsg, "connections")
     end
 end)
@@ -146,6 +165,7 @@ AddEventHandler('playerDropped', function(reason)
         if Config.LogPlayerLeaves then
             local logMsg = string.format("Player left - Name: %s | IP: %s | Steam: %s | Playtime: %d seconds | Reason: %s", 
                 data.name, identifiers.ip or "N/A", identifiers.steam or "N/A", playTime, reason)
+            print("[CoreGuard LIVE] " .. logMsg)
             logToFile(logMsg, "connections")
         end
         
@@ -166,6 +186,7 @@ Citizen.CreateThread(function()
                 if Config.LogPing then
                     local logMsg = string.format("Player ping - Name: %s | Ping: %d ms", 
                         GetPlayerName(playerId), ping)
+                    print("[CoreGuard LIVE] " .. logMsg)
                     logToFile(logMsg, "performance")
                 end
             end
@@ -178,6 +199,7 @@ AddEventHandler('playerExploded', function(playerId, x, y, z, explosionType)
     if data then
         local logMsg = string.format("Explosion detected - Name: %s | Type: %s | Position: %.2f, %.2f, %.2f", 
             data.name, explosionType, x, y, z)
+        print("[CoreGuard LIVE] " .. logMsg)
         logToFile(logMsg, "events")
     end
 end)
@@ -195,6 +217,7 @@ RegisterCommand('cg_ban', function(source, args, rawCommand)
         
         local logMsg = string.format("Player banned - Name: %s | Steam: %s | Reason: %s", 
             data.name, data.identifiers.steam or "N/A", reason)
+        print("[CoreGuard LIVE] " .. logMsg)
         logToFile(logMsg, "moderation")
     end
 end, true)
@@ -212,6 +235,7 @@ RegisterCommand('cg_kick', function(source, args, rawCommand)
         
         local logMsg = string.format("Player kicked - Name: %s | Steam: %s | Reason: %s", 
             data.name, data.identifiers.steam or "N/A", reason)
+        print("[CoreGuard LIVE] " .. logMsg)
         logToFile(logMsg, "moderation")
     end
 end, true)
